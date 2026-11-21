@@ -33,7 +33,7 @@ export const initialInvoiceData: InvoiceData = {
 
   companyName: "Restore Health Services",
   companyAddress:
-    "A-1, Ground Floor, Sector 59, Noida, Gautam Buddha Nagar, UttarPradesh, 201301",
+    "Office No. S-204, Second Floor, A-1, Sector 59, Noida, Gautam Buddha Nagar, Uttar Pradesh, 201301",
   companyGstin: "09AAQCR1885F1ZU",
   companyCin: "U86909UW2026OPC257013",
   companySupportPhone: "9289250468",
