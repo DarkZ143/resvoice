@@ -5,10 +5,13 @@ import { useRef, useState, type ReactNode } from "react";
 import { ArrowLeft, Download, Share2, Check } from "lucide-react";
 import confetti from "canvas-confetti";
 
-import type { InvoiceData } from "@/types";
+import type { InvoiceData, RestoreBenefitData } from "@/types";
+import { SocialLinks } from "@/components/CompanySocialLinks";
+import { RestoreBenefitDocument } from "@/components/RestoreBenefitDocument";
 
 interface InvoiceViewerProps {
   invoiceData: InvoiceData;
+  restoreBenefitData: RestoreBenefitData;
   onBack: () => void;
   onEdit: () => void;
 }
@@ -29,118 +32,6 @@ const COMPANY_CIN = "U86909UW2026OPC257013";
 const COMPANY_WEBSITE_URL = "https://restorehealthservices.in";
 
 const COMPANY_WEBSITE_LABEL = "restorehealthservices.in";
-
-/* ==========================================================
-   SOCIAL LINKS
-
-   Anchors carry data-pdf-link so the PDF export can place
-   clickable link areas over them (the PDF itself is built
-   from page screenshots).
-========================================================== */
-
-type SocialName = "Facebook" | "Instagram" | "LinkedIn";
-
-const SOCIAL_LINKS: { name: SocialName; url: string }[] = [
-  {
-    name: "Facebook",
-    url: "https://www.facebook.com/people/Restore-Health-Services/61593356123847/",
-  },
-  {
-    name: "Instagram",
-    url: "https://www.instagram.com/restorehealthservices/",
-  },
-  {
-    name: "LinkedIn",
-    url: "https://www.linkedin.com/company/restore-health-services/?viewAsMember=true",
-  },
-];
-
-const SOCIAL_BACKGROUNDS: Record<SocialName, string> = {
-  Facebook: "#1877F2",
-  Instagram:
-    "linear-gradient(45deg, #f09433 0%, #e6683c 25%, #dc2743 50%, #cc2366 75%, #bc1888 100%)",
-  LinkedIn: "#0A66C2",
-};
-
-function SocialIcon({ name, size }: { name: SocialName; size: number }) {
-  return (
-    <span
-      className="inline-flex shrink-0 items-center justify-center rounded-[22%]"
-      style={{
-        width: size,
-        height: size,
-        background: SOCIAL_BACKGROUNDS[name],
-      }}
-    >
-      <svg
-        viewBox="0 0 24 24"
-        width={size * 0.72}
-        height={size * 0.72}
-        aria-hidden="true"
-      >
-        {name === "Facebook" && (
-          <path
-            fill="#ffffff"
-            d="M13.6 22v-8.1h2.7l.4-3.2h-3.1V8.7c0-.9.3-1.5 1.6-1.5h1.7V4.3c-.3 0-1.3-.1-2.4-.1-2.4 0-4 1.4-4 4.1v2.4H7.8v3.2h2.7V22h3.1z"
-          />
-        )}
-
-        {name === "Instagram" && (
-          <g fill="none" stroke="#ffffff" strokeWidth="2">
-            <rect x="3.5" y="3.5" width="17" height="17" rx="5" />
-            <circle cx="12" cy="12" r="4" />
-            <circle cx="17.3" cy="6.7" r="0.6" fill="#ffffff" />
-          </g>
-        )}
-
-        {name === "LinkedIn" && (
-          <g fill="#ffffff">
-            <rect x="4" y="9" width="3.4" height="11" />
-            <circle cx="5.7" cy="5.6" r="2" />
-            <path d="M10 9h3.3v1.5c.5-.9 1.6-1.8 3.4-1.8 3.4 0 4 2.2 4 5.1V20h-3.4v-5.4c0-1.3 0-2.9-1.8-2.9s-2.1 1.4-2.1 2.8V20H10z" />
-          </g>
-        )}
-      </svg>
-    </span>
-  );
-}
-
-function SocialLinks({
-  size = 18,
-  showLabels = false,
-  labelClassName = "text-[8px]",
-  className = "",
-}: {
-  size?: number;
-  showLabels?: boolean;
-  labelClassName?: string;
-  className?: string;
-}) {
-  return (
-    <div className={`flex flex-wrap items-center gap-2 ${className}`}>
-      {SOCIAL_LINKS.map((social) => (
-        <a
-          key={social.name}
-          href={social.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          aria-label={`${COMPANY_NAME} on ${social.name}`}
-          title={social.name}
-          data-pdf-link={social.url}
-          className="inline-flex items-center gap-1 transition hover:opacity-80"
-        >
-          <SocialIcon name={social.name} size={size} />
-
-          {showLabels && (
-            <span className={`${labelClassName} font-extrabold text-[#173f31]`}>
-              {social.name}
-            </span>
-          )}
-        </a>
-      ))}
-    </div>
-  );
-}
 
 const COMPANY_PHONE = "9289250468";
 
@@ -410,10 +301,11 @@ function TransactionDetail({ label, value }: { label: string; value: string }) {
 
 export function InvoiceViewer({
   invoiceData,
+  restoreBenefitData,
   onBack,
   onEdit,
 }: InvoiceViewerProps) {
-  const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+  const [isGeneratingPDF, setIsGeneratingPDF] = useState<"invoice" | "benefit" | null>(null);
 
   const [copied, setCopied] = useState(false);
 
@@ -626,52 +518,32 @@ export function InvoiceViewer({
   };
 
   /* ========================================================
-     DOWNLOAD PDF
-     
-     EXACTLY THREE PAGES:
-     1. Invoice Details
-     2. Protection Benefits 1–21 + 9 CI
-     3. Protection Benefits 22–29 + Invoice Summary + Contacts + Transaction Details
+     DOWNLOAD ONE DOCUMENT
   ======================================================== */
 
-  const handleDownloadPDF = async () => {
+  const handleDownloadPDF = async (kind: "invoice" | "benefit") => {
     if (isGeneratingPDF) return;
 
-    setIsGeneratingPDF(true);
+    setIsGeneratingPDF(kind);
 
     try {
-      const page1 = document.getElementById("invoice-page-1");
+      const pageIds = kind === "invoice"
+        ? ["invoice-page-1", "invoice-page-2", "invoice-page-3"]
+        : ["restore-benefit-page"];
+      const pages = pageIds.map((pageId) => document.getElementById(pageId));
 
-      const page2 = document.getElementById("invoice-page-2");
-
-      const page3 = document.getElementById("invoice-page-3");
-
-      if (!page1 || !page2 || !page3) {
-        throw new Error("Invoice pages not found.");
+      if (pages.some((page) => page === null)) {
+        throw new Error("Document pages not found.");
       }
 
       const [{ toCanvas }, { jsPDF }] = await Promise.all([
         import("html-to-image"),
         import("jspdf"),
       ]);
-
-      /* ==================================================
-         CAPTURE PAGE 1
-      ================================================== */
-
-      const capture1 = await capturePage(page1, toCanvas);
-
-      /* ==================================================
-         CAPTURE PAGE 2
-      ================================================== */
-
-      const capture2 = await capturePage(page2, toCanvas);
-
-      /* ==================================================
-         CAPTURE PAGE 3
-      ================================================== */
-
-      const capture3 = await capturePage(page3, toCanvas);
+      const captures: Awaited<ReturnType<typeof capturePage>>[] = [];
+      for (const page of pages as HTMLElement[]) {
+        captures.push(await capturePage(page, toCanvas));
+      }
 
       /* ==================================================
          CREATE A4 PDF
@@ -740,27 +612,10 @@ export function InvoiceViewer({
         });
       };
 
-      /* ==================================================
-         PAGE 1
-      ================================================== */
-
-      addCanvasToPage(capture1);
-
-      /* ==================================================
-         PAGE 2
-      ================================================== */
-
-      pdf.addPage();
-
-      addCanvasToPage(capture2);
-
-      /* ==================================================
-         PAGE 3
-      ================================================== */
-
-      pdf.addPage();
-
-      addCanvasToPage(capture3);
+      captures.forEach((capture, index) => {
+        if (index > 0) pdf.addPage();
+        addCanvasToPage(capture);
+      });
 
       /* ==================================================
          FILE NAME = PHONE NUMBER
@@ -771,7 +626,7 @@ export function InvoiceViewer({
         "",
       );
 
-      const fileName = `${phoneNumber || "Customer"}-Invoice.pdf`;
+      const fileName = `${phoneNumber || "Customer"}-${kind === "invoice" ? "Invoice" : "Benefit-Page"}.pdf`;
 
       /* ==================================================
          SAVE
@@ -799,7 +654,7 @@ export function InvoiceViewer({
 
       window.alert("PDF generate nahi ho paya. Please try again.");
     } finally {
-      setIsGeneratingPDF(false);
+      setIsGeneratingPDF(null);
     }
   };
 
@@ -874,7 +729,7 @@ Payment Status: ${paymentStatus}`;
               type="button"
               onClick={onBack}
               className="flex h-9 w-9 items-center justify-center rounded-full border border-[#d7e2dc] text-[#14583f] transition hover:bg-[#eef7f0]"
-              aria-label="Back to editor"
+                aria-label="Back to Restore Health Services Benefit details"
             >
               <ArrowLeft className="h-4 w-4" />
             </button>
@@ -894,7 +749,7 @@ Payment Status: ${paymentStatus}`;
               </p>
 
               <p className="text-sm font-bold text-[#173d30]">
-                Invoice Preview
+                Document Preview
               </p>
             </div>
           </div>
@@ -905,19 +760,29 @@ Payment Status: ${paymentStatus}`;
               onClick={onEdit}
               className="hidden rounded-full border border-[#ccd9d2] bg-white px-4 py-2 text-xs font-bold text-[#14583f] transition hover:bg-[#eef7f0] sm:block"
             >
-              Edit
+              Edit Restore Health Services Benefit
             </button>
 
-            <button
-              type="button"
-              onClick={handleDownloadPDF}
-              disabled={isGeneratingPDF}
-              className="flex items-center gap-2 rounded-full bg-[#075e3d] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#064f34] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              <Download className="h-4 w-4" />
-
-              {isGeneratingPDF ? "Generating..." : "Download PDF"}
-            </button>
+            <div className="hidden items-center gap-2 lg:flex">
+              <button
+                type="button"
+                onClick={() => handleDownloadPDF("invoice")}
+                disabled={isGeneratingPDF !== null}
+                className="flex items-center gap-2 rounded-full bg-[#075e3d] px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-[#064f34] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Download className="h-4 w-4" />
+                {isGeneratingPDF === "invoice" ? "Saving..." : "Invoice PDF"}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleDownloadPDF("benefit")}
+                disabled={isGeneratingPDF !== null}
+                className="flex items-center gap-2 rounded-full border border-[#ccd9d2] bg-white px-4 py-2 text-xs font-bold text-[#14583f] shadow-sm transition hover:bg-[#eef7f0] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Download className="h-4 w-4" />
+                {isGeneratingPDF === "benefit" ? "Saving..." : "Benefit Page PDF"}
+              </button>
+            </div>
           </div>
         </div>
       </header>
@@ -1874,6 +1739,8 @@ Payment Status: ${paymentStatus}`;
               </div>
             </div>
           </section>
+
+          <RestoreBenefitDocument data={restoreBenefitData} />
         </div>
 
         {/* =====================================================
@@ -1883,13 +1750,22 @@ Payment Status: ${paymentStatus}`;
         <div className="no-print mx-auto mt-5 flex max-w-[794px] flex-wrap justify-center gap-3">
           <button
             type="button"
-            onClick={handleDownloadPDF}
-            disabled={isGeneratingPDF}
+            onClick={() => handleDownloadPDF("invoice")}
+            disabled={isGeneratingPDF !== null}
             className="flex items-center gap-2 rounded-full bg-[#075e3d] px-6 py-3 text-sm font-bold text-white shadow-md transition hover:bg-[#064f34] disabled:opacity-60"
           >
             <Download className="h-4 w-4" />
+            {isGeneratingPDF === "invoice" ? "Saving invoice..." : "Download Invoice PDF"}
+          </button>
 
-            {isGeneratingPDF ? "Generating PDF..." : "Download Invoice PDF"}
+          <button
+            type="button"
+            onClick={() => handleDownloadPDF("benefit")}
+            disabled={isGeneratingPDF !== null}
+            className="flex items-center gap-2 rounded-full border border-[#cbdad2] bg-white px-6 py-3 text-sm font-bold text-[#14583f] transition hover:bg-[#f4f9f5] disabled:opacity-60"
+          >
+            <Download className="h-4 w-4" />
+            {isGeneratingPDF === "benefit" ? "Saving benefit page..." : "Download Benefit Page PDF"}
           </button>
 
           <button

@@ -231,3 +231,28 @@ export interface InvoiceData {
 
   benefits: BenefitItem[];
 }
+
+export interface RestoreBenefitMember {
+  name: string;
+  dateOfBirth: string;
+  gender: string;
+  relationship: string;
+  phone: string;
+  email: string;
+  riders: {
+    personalAccidentCover: string;
+    dailyHospicash: string;
+    criticalIllnessBenefit: string;
+    vectorBorneDisease: string;
+    convalescenceBenefit: string;
+  };
+}
+
+export interface RestoreBenefitData {
+  members: RestoreBenefitMember[];
+  invoiceNumber: string;
+  purchaseDate: string;
+  place: string;
+  totalPaid: string;
+  credits: [string, string];
+}
